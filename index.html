@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Fichas de Lectura — Formato A6</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF8F5',
+            card: '#FFFDF9',
+            ink: '#1F2933',
+            slatebrand: '#334E68',
+            muted: '#627D98',
+            rule: '#D9E2EC',
+            accent: '#B07D4F'
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Lora', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #1F2933;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ficha-paper {
+      background-color: #FFFDF9;
+      background-image: linear-gradient(to bottom, transparent 27px, rgba(51, 78, 104, 0.06) 28px);
+      background-size: 100% 28px;
+      border: 1px solid #C9D2DC;
+      box-shadow: 0 4px 16px rgba(31, 41, 51, 0.06);
+    }
+
+    .ficha-header-rule {
+      border-bottom: 1.5px solid #B07D4F;
+    }
+
+    /* Vista tipo fichero físico con pestañas visibles */
+    .fichero-tray {
+      background: linear-gradient(180deg, #E8E1D5 0%, #DDD3C2 100%);
+      border: 1px solid #C5B8A5;
+      border-radius: 1rem;
+      padding: 1rem 0.75rem 1.25rem;
+      box-shadow: inset 0 2px 6px rgba(31, 41, 51, 0.12);
+    }
+
+    .fichero-card {
+      position: relative;
+      background-color: #FFFDF9;
+      background-image: linear-gradient(to bottom, transparent 27px, rgba(51, 78, 104, 0.05) 28px);
+      background-size: 100% 28px;
+      border: 1px solid #B8C4D0;
+      border-top: 3px solid #B07D4F;
+      border-radius: 0.75rem 0.75rem 0.65rem 0.65rem;
+      box-shadow: 0 -2px 8px rgba(31, 41, 51, 0.09);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .fichero-card + .fichero-card {
+      margin-top: -2.35rem;
+    }
+
+    .fichero-card.is-collapsed:hover,
+    .fichero-card.is-collapsed:focus-within {
+      transform: translateY(-6px);
+      z-index: 20 !important;
+      box-shadow: 0 -4px 14px rgba(31, 41, 51, 0.16);
+    }
+
+    .fichero-card.is-expanded {
+      margin-top: 0.55rem;
+      margin-bottom: 0.75rem;
+      z-index: 30 !important;
+      box-shadow: 0 10px 24px rgba(31, 41, 51, 0.16);
+    }
+
+    .fichero-card.is-expanded + .fichero-card {
+      margin-top: 0.35rem;
+    }
+
+    .fichero-tab-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #print-area {
+      display: none;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #app-shell,
+      #toast-container,
+      #modal-overlay,
+      #auth-modal {
+        display: none !important;
+      }
+
+      #print-area {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .print-ficha {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        border: 0.4mm solid #334E68 !important;
+        border-radius: 2mm !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+
+      .print-ficha-title {
+        font-family: 'Inter', sans-serif !important;
+        font-weight: 700 !important;
+        color: #111827 !important;
+        border-bottom: 0.5mm solid #B07D4F !important;
+        padding-bottom: 2mm !important;
+        margin-bottom: 3mm !important;
+      }
+
+      .print-ficha-body {
+        font-family: 'Lora', Georgia, serif !important;
+        color: #1F2933 !important;
+        white-space: pre-wrap !important;
+        word-wrap: break-word !important;
+        flex: 1 1 auto !important;
+        overflow: hidden !important;
+        line-height: 1.45 !important;
+      }
+
+      .print-ficha-footer {
+        font-family: 'Inter', sans-serif !important;
+        border-top: 0.3mm solid #9FB3C8 !important;
+        padding-top: 2mm !important;
+        margin-top: 2.5mm !important;
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        font-size: 7.5pt !important;
+        color: #334E68 !important;
+      }
+
+      body.print-a6-landscape .print-ficha {
+        width: 140mm !important;
+        height: 97mm !important;
+        padding: 5mm 6mm !important;
+        margin: 4mm auto !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+
+      body.print-a6-portrait .print-ficha {
+        width: 97mm !important;
+        height: 140mm !important;
+        padding: 5mm 6mm !important;
+        margin: 4mm auto !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+
+      body.print-a6-landscape .print-ficha:last-child,
+      body.print-a6-portrait .print-ficha:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      body.print-a4-grid .print-sheet {
+        width: 289mm !important;
+        height: 202mm !important;
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        grid-template-rows: repeat(2, 1fr) !important;
+        gap: 0 !important;
+        margin: 0 auto !important;
+        box-sizing: border-box !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        overflow: hidden !important;
+      }
+
+      body.print-a4-grid .print-sheet:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      body.print-a4-grid .print-cell {
+        box-sizing: border-box !important;
+        padding: 3mm !important;
+        border: 0.25mm dashed #94A3B8 !important;
+        display: flex !important;
+        align-items: stretch !important;
+        justify-content: stretch !important;
+        overflow: hidden !important;
+      }
+
+      body.print-a4-grid .print-ficha {
+        width: 100% !important;
+        height: 100% !important;
+        padding: 5mm 6mm !important;
+        margin: 0 !important;
+        border: 0.35mm solid #334E68 !important;
+        border-radius: 1.5mm !important;
+        overflow: hidden !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      body.print-a4-grid .print-ficha-title { font-size: 10.5pt !important; margin-bottom: 2mm !important; }
+      body.print-a4-grid .print-ficha-body { font-size: 8.8pt !important; line-height: 1.38 !important; }
+      body.print-a4-grid .print-ficha-footer { font-size: 7.2pt !important; padding-top: 1.5mm !important; margin-top: 2mm !important; }
+    }
+  </style>
+  <style id="dynamic-page-style">
+    @page {
+      size: A4 landscape;
+      margin: 4mm;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <div id="app-shell" class="flex-1 flex flex-col max-w-2xl w-full mx-auto pb-24">
+
+    <header class="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b border-rule px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-slatebrand text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+            <path d="M3 10h18M7 14h6M7 17h4"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold text-ink leading-tight truncate">Fichas de Lectura</h1>
+          <p id="sync-status-label" class="text-[11px] text-muted leading-tight truncate">A6 · 148 × 105 mm · Local</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-auth" type="button" class="text-xs font-semibold text-white bg-slatebrand hover:bg-slate-800 active:scale-95 transition px-3 py-1.5 rounded-lg shadow-sm">
+          Entrar
+        </button>
+        <button id="btn-new-top" type="button" class="text-xs font-semibold text-slatebrand bg-white border border-rule hover:bg-gray-50 active:scale-95 transition px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          Nueva
+        </button>
+      </div>
+    </header>
+
+    <div class="px-4 pt-3">
+      <div class="grid grid-cols-2 bg-rule/50 p-1 rounded-xl gap-1">
+        <button id="tab-editor" type="button" class="tab-btn py-2 text-sm font-semibold rounded-lg bg-white text-slatebrand shadow-sm transition">
+          Editor y Vista Previa
+        </button>
+        <button id="tab-list" type="button" class="tab-btn py-2 text-sm font-medium rounded-lg text-muted hover:text-ink transition flex items-center justify-center gap-1.5">
+          Mis fichas
+          <span id="badge-count" class="text-[11px] bg-slatebrand/10 text-slatebrand px-1.5 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+      </div>
+    </div>
+
+    <main class="px-4 py-4 flex-1">
+
+      <!-- VISTA 1: EDITOR -->
+      <section id="view-editor" class="fade-in space-y-5">
+
+        <div class="bg-card border border-rule rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-muted">Captura de texto</h2>
+            <span class="text-[11px] text-accent font-medium">OCR en español local</span>
+          </div>
+
+          <input id="ocr-gallery-input" type="file" accept="image/*" class="hidden">
+          <input id="ocr-camera-input" type="file" accept="image/*" capture="environment" class="hidden">
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button id="btn-import-ocr" type="button" class="w-full py-3 px-3 rounded-xl bg-slatebrand hover:bg-slate-800 active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <path d="M21 15l-5-5L5 21"></path>
+              </svg>
+              Importar foto
+            </button>
+
+            <button id="btn-scan-ocr" type="button" class="w-full py-3 px-3 rounded-xl bg-slatebrand/90 hover:bg-slate-800 active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+              Cámara
+            </button>
+
+            <button id="btn-paste-clipboard" type="button" class="w-full py-3 px-3 rounded-xl bg-white hover:bg-gray-50 active:scale-[0.98] text-slatebrand border border-rule font-semibold text-sm flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              Pegar
+            </button>
+          </div>
+
+          <div id="ocr-progress-box" class="hidden pt-1 space-y-1.5">
+            <div class="flex justify-between text-xs font-medium text-slatebrand">
+              <span id="ocr-status-text">Preparando motor OCR...</span>
+              <span id="ocr-percent-text">0%</span>
+            </div>
+            <div class="w-full bg-rule/70 rounded-full h-2 overflow-hidden">
+              <div id="ocr-progress-bar" class="bg-accent h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <form id="ficha-form" class="bg-card border border-rule rounded-2xl p-4 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-rule/60 pb-2">
+            <h2 id="form-mode-label" class="text-sm font-bold text-ink">Nueva ficha</h2>
+            <span id="editing-badge" class="hidden text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Editando</span>
+          </div>
+
+          <div>
+            <label for="field-titulo" class="block text-xs font-semibold text-slatebrand mb-1">Título de la ficha</label>
+            <input id="field-titulo" type="text" placeholder="Ej.: Sobre la lectura lenta" class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition">
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="field-texto" class="block text-xs font-semibold text-slatebrand">Texto</label>
+              <span id="char-count" class="text-[11px] text-muted">0 caracteres</span>
+            </div>
+            <textarea id="field-texto" rows="5" placeholder="Escribe, pega o extrae aquí el texto de una foto..." class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink font-serif text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition resize-y"></textarea>
+          </div>
+
+          <div>
+            <label for="field-obra" class="block text-xs font-semibold text-slatebrand mb-1">Título de la obra</label>
+            <input id="field-obra" type="text" placeholder="Ej.: Fortunata y Jacinta" class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition">
+          </div>
+
+          <div>
+            <label for="field-autor" class="block text-xs font-semibold text-slatebrand mb-1">Autor</label>
+            <input id="field-autor" type="text" placeholder="Ej.: Benito Pérez Galdós" class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition">
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="field-etiquetas" class="block text-xs font-semibold text-slatebrand">Etiquetas (búsqueda indexada)</label>
+              <span class="text-[11px] text-muted">Comas o Enter</span>
+            </div>
+            <input id="field-etiquetas" type="text" placeholder="Ej.: realismo, madrid, textiles, galdós" class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition">
+            <div id="editor-tags-preview" class="flex flex-wrap gap-1.5 mt-2"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="field-pagina" class="block text-xs font-semibold text-slatebrand mb-1">Página</label>
+              <input id="field-pagina" type="text" placeholder="Ej.: 87" class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition">
+            </div>
+            <div>
+              <label for="field-fecha" class="block text-xs font-semibold text-slatebrand mb-1">Fecha (automática)</label>
+              <input id="field-fecha" type="date" class="w-full px-3.5 py-2.5 rounded-xl border border-rule bg-white text-ink text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand transition">
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap gap-2">
+            <button type="submit" id="btn-save" class="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-accent hover:bg-[#9c6d42] active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition">
+              Guardar ficha
+            </button>
+            <button type="button" id="btn-duplicate-editor" class="py-3 px-3.5 rounded-xl bg-slatebrand/10 hover:bg-slatebrand/20 active:scale-[0.98] text-slatebrand font-semibold text-sm transition">
+              Duplicar
+            </button>
+            <button type="button" id="btn-clear" class="py-3 px-3.5 rounded-xl bg-white hover:bg-gray-50 active:scale-[0.98] text-muted border border-rule font-medium text-sm transition">
+              Limpiar
+            </button>
+          </div>
+        </form>
+
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-muted">Vista previa de ficha (A6)</h2>
+              <span id="split-hint" class="hidden text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full"></span>
+            </div>
+            <div class="inline-flex bg-rule/50 p-0.5 rounded-lg text-[11px] font-semibold">
+              <button type="button" id="btn-orient-land" class="px-2.5 py-1 rounded-md bg-white text-slatebrand shadow-sm transition">
+                Horizontal (148×105)
+              </button>
+              <button type="button" id="btn-orient-port" class="px-2.5 py-1 rounded-md text-muted hover:text-ink transition">
+                Vertical (105×148)
+              </button>
+            </div>
+          </div>
+
+          <div id="preview-card-wrapper" class="flex justify-center">
+            <article id="live-preview-card" class="ficha-paper rounded-xl p-5 flex flex-col justify-between transition-all duration-300 w-full aspect-[148/105]">
+              <div>
+                <h3 id="prev-titulo" class="ficha-header-rule pb-2 mb-3 text-base font-bold text-ink leading-snug">
+                  Título de la ficha
+                </h3>
+                <p id="prev-texto" class="font-serif text-sm text-ink/90 leading-relaxed whitespace-pre-wrap break-words">
+                  El texto que escribas, pegues o extraigas de una foto aparecerá aquí con formato de ficha A6.
+                </p>
+              </div>
+              <footer class="border-t border-rule pt-2.5 mt-4 space-y-1 text-[11px] text-slatebrand font-medium">
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <div class="flex flex-wrap items-center gap-x-2">
+                    <span id="prev-obra" class="italic font-semibold">Título de la obra</span>
+                    <span id="prev-sep-autor" class="text-rule">•</span>
+                    <span id="prev-autor">Autor</span>
+                  </div>
+                  <div class="flex items-center gap-2 text-muted">
+                    <span id="prev-pagina">pág. —</span>
+                    <span>|</span>
+                    <span id="prev-fecha">28/12/2026</span>
+                  </div>
+                </div>
+                <div id="prev-etiquetas" class="text-[10px] text-accent font-semibold truncate"></div>
+              </footer>
+            </article>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button type="button" id="btn-print-a4" class="w-full py-3 px-4 rounded-xl bg-slatebrand hover:bg-slate-800 active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition">
+              PDF / Imprimir (4 en A4 horizontal)
+            </button>
+            <button type="button" id="btn-print-a6" class="w-full py-3 px-4 rounded-xl bg-white hover:bg-gray-50 active:scale-[0.98] text-slatebrand border border-rule font-semibold text-sm flex items-center justify-center gap-2 transition">
+              Imprimir ficha suelta (A6)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 2: MIS FICHAS -->
+      <section id="view-list" class="hidden fade-in space-y-4">
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="M21 21l-4.35-4.35"></path>
+            </svg>
+            <input id="search-input" type="search" placeholder="Buscar por etiqueta, título, obra, autor o texto..." class="w-full pl-10 pr-4 py-3 rounded-xl border border-rule bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-slatebrand/30 focus:border-slatebrand shadow-sm">
+          </div>
+
+          <div class="inline-flex bg-rule/50 p-1 rounded-xl shrink-0" role="group" aria-label="Modo de vista">
+            <button type="button" id="btn-view-cards" class="px-3 py-2 text-xs font-semibold rounded-lg bg-white text-slatebrand shadow-sm transition">
+              Tarjetas
+            </button>
+            <button type="button" id="btn-view-fichero" class="px-3 py-2 text-xs font-semibold rounded-lg text-muted hover:text-ink transition">
+              Fichero
+            </button>
+          </div>
+        </div>
+
+        <div id="tag-filter-bar" class="hidden flex flex-wrap items-center gap-1.5"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-card border border-rule rounded-xl px-3.5 py-2.5">
+          <span class="text-xs font-medium text-muted">Copia de seguridad y nube</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-sync-now" class="text-xs font-semibold text-slatebrand bg-white border border-rule hover:bg-gray-50 px-3 py-1.5 rounded-lg transition">
+              Sincronizar
+            </button>
+            <button type="button" id="btn-export-json" class="text-xs font-semibold text-slatebrand bg-white border border-rule hover:bg-gray-50 px-3 py-1.5 rounded-lg transition">
+              Exportar JSON
+            </button>
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden">
+            <button type="button" id="btn-import-json" class="text-xs font-semibold text-slatebrand bg-white border border-rule hover:bg-gray-50 px-3 py-1.5 rounded-lg transition">
+              Importar JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slatebrand/5 border border-slatebrand/15 rounded-xl px-3.5 py-2.5">
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-select-all" class="text-xs font-semibold text-slatebrand hover:underline">Seleccionar todas</button>
+            <span class="text-rule">|</span>
+            <button type="button" id="btn-select-none" class="text-xs font-medium text-muted hover:text-ink">Ninguna</button>
+            <span id="selected-count-badge" class="text-[11px] bg-white border border-rule text-slatebrand px-2 py-0.5 rounded-full font-semibold">0 marcadas</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-toggle-fichero-all" class="hidden text-xs font-semibold text-accent hover:underline">Desplegar todas</button>
+            <button type="button" id="btn-print-selected-a4" class="text-xs font-semibold text-white bg-slatebrand hover:bg-slate-800 px-3 py-1.5 rounded-lg transition shadow-sm">
+              PDF / Imprimir (4 en A4)
+            </button>
+          </div>
+        </div>
+
+        <div id="fichas-list-container" class="space-y-3"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <div id="print-area"></div>
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODAL LOGIN SUPABASE -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <form id="auth-form" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-3 fade-in">
+      <h3 class="text-base font-bold text-ink">Sincronizar con Supabase</h3>
+      <p class="text-xs text-muted">Inicia sesión con tu cuenta para compartir fichas entre dispositivos.</p>
+      <input id="auth-email" type="email" required placeholder="tu@correo.com" class="w-full px-3.5 py-2.5 rounded-xl border border-rule text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30">
+      <input id="auth-password" type="password" required placeholder="Contraseña" class="w-full px-3.5 py-2.5 rounded-xl border border-rule text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand/30">
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="auth-cancel" type="button" class="px-4 py-2 text-sm text-muted bg-gray-100 hover:bg-gray-200 rounded-xl transition">Cerrar</button>
+        <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-slatebrand hover:bg-slate-800 rounded-xl transition">Iniciar sesión</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL CONFIRMACIÓN -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 fade-in">
+      <h3 id="modal-title" class="text-base font-bold text-ink">Confirmar acción</h3>
+      <p id="modal-message" class="text-sm text-muted leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="modal-cancel" type="button" class="px-4 py-2 text-sm font-medium text-muted bg-gray-100 hover:bg-gray-200 rounded-xl transition">Cancelar</button>
+        <button id="modal-confirm" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'fichas_lectura_v1';
+    const SUPABASE_URL = 'https://bhmpseoawxnmjwnirbak.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_mU0jWjD3yJEu3hKvBvSgaQ_2NkkDEjm';
+    const TABLE_NAME = 'fichas_lectura';
+
+    const sb = window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    let currentUser = null;
+    let realtimeChannel = null;
+
+    const state = {
+      fichas: [],
+      editingId: null,
+      orientation: 'landscape',
+      searchQuery: '',
+      activeTag: '',
+      viewMode: 'cards', // 'cards' | 'fichero'
+      expandedFicheroIds: new Set(),
+      expandAllFichero: false,
+      selectedIds: new Set(),
+      searchIndex: new Map() // token -> Set(ficha.id)
+    };
+
+    const el = {
+      syncStatusLabel: document.getElementById('sync-status-label'),
+      btnAuth: document.getElementById('btn-auth'),
+      authModal: document.getElementById('auth-modal'),
+      authForm: document.getElementById('auth-form'),
+      authEmail: document.getElementById('auth-email'),
+      authPassword: document.getElementById('auth-password'),
+      authCancel: document.getElementById('auth-cancel'),
+      btnSyncNow: document.getElementById('btn-sync-now'),
+      tabEditor: document.getElementById('tab-editor'),
+      tabList: document.getElementById('tab-list'),
+      viewEditor: document.getElementById('view-editor'),
+      viewList: document.getElementById('view-list'),
+      badgeCount: document.getElementById('badge-count'),
+      btnNewTop: document.getElementById('btn-new-top'),
+      form: document.getElementById('ficha-form'),
+      formModeLabel: document.getElementById('form-mode-label'),
+      editingBadge: document.getElementById('editing-badge'),
+      titulo: document.getElementById('field-titulo'),
+      texto: document.getElementById('field-texto'),
+      obra: document.getElementById('field-obra'),
+      autor: document.getElementById('field-autor'),
+      etiquetas: document.getElementById('field-etiquetas'),
+      editorTagsPreview: document.getElementById('editor-tags-preview'),
+      pagina: document.getElementById('field-pagina'),
+      fecha: document.getElementById('field-fecha'),
+      charCount: document.getElementById('char-count'),
+      btnClear: document.getElementById('btn-clear'),
+      btnDuplicateEditor: document.getElementById('btn-duplicate-editor'),
+      galleryInput: document.getElementById('ocr-gallery-input'),
+      cameraInput: document.getElementById('ocr-camera-input'),
+      btnImportOcr: document.getElementById('btn-import-ocr'),
+      btnScanOcr: document.getElementById('btn-scan-ocr'),
+      btnPaste: document.getElementById('btn-paste-clipboard'),
+      ocrProgressBox: document.getElementById('ocr-progress-box'),
+      ocrStatusText: document.getElementById('ocr-status-text'),
+      ocrPercentText: document.getElementById('ocr-percent-text'),
+      ocrProgressBar: document.getElementById('ocr-progress-bar'),
+      splitHint: document.getElementById('split-hint'),
+      btnOrientLand: document.getElementById('btn-orient-land'),
+      btnOrientPort: document.getElementById('btn-orient-port'),
+      previewCard: document.getElementById('live-preview-card'),
+      prevTitulo: document.getElementById('prev-titulo'),
+      prevTexto: document.getElementById('prev-texto'),
+      prevObra: document.getElementById('prev-obra'),
+      prevAutor: document.getElementById('prev-autor'),
+      prevSepAutor: document.getElementById('prev-sep-autor'),
+      prevPagina: document.getElementById('prev-pagina'),
+      prevFecha: document.getElementById('prev-fecha'),
+      prevEtiquetas: document.getElementById('prev-etiquetas'),
+      btnPrintA6: document.getElementById('btn-print-a6'),
+      btnPrintA4: document.getElementById('btn-print-a4'),
+      printArea: document.getElementById('print-area'),
+      dynamicPageStyle: document.getElementById('dynamic-page-style'),
+      searchInput: document.getElementById('search-input'),
+      tagFilterBar: document.getElementById('tag-filter-bar'),
+      btnViewCards: document.getElementById('btn-view-cards'),
+      btnViewFichero: document.getElementById('btn-view-fichero'),
+      btnToggleFicheroAll: document.getElementById('btn-toggle-fichero-all'),
+      listContainer: document.getElementById('fichas-list-container'),
+      btnExportJson: document.getElementById('btn-export-json'),
+      btnImportJson: document.getElementById('btn-import-json'),
+      importJsonInput: document.getElementById('import-json-input'),
+      btnSelectAll: document.getElementById('btn-select-all'),
+      btnSelectNone: document.getElementById('btn-select-none'),
+      selectedCountBadge: document.getElementById('selected-count-badge'),
+      btnPrintSelectedA4: document.getElementById('btn-print-selected-a4'),
+      toastContainer: document.getElementById('toast-container'),
+      modalOverlay: document.getElementById('modal-overlay'),
+      modalTitle: document.getElementById('modal-title'),
+      modalMessage: document.getElementById('modal-message'),
+      modalCancel: document.getElementById('modal-cancel'),
+      modalConfirm: document.getElementById('modal-confirm')
+    };
+
+    function getTodayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateES(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
+    }
+
+    function normalizeToken(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    function parseEtiquetas(input) {
+      const rawList = Array.isArray(input)
+        ? input
+        : String(input || '').split(/[,;\n]+/);
+      const seen = new Set();
+      const result = [];
+      for (const item of rawList) {
+        const clean = String(item || '').replace(/^#+/, '').trim().replace(/\s+/g, ' ');
+        if (!clean) continue;
+        const key = normalizeToken(clean);
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push(clean);
+        }
+      }
+      return result;
+    }
+
+    function rebuildSearchIndex() {
+      const index = new Map();
+      const addToken = (token, id) => {
+        if (!token || token.length < 2) return;
+        if (!index.has(token)) index.set(token, new Set());
+        index.get(token).add(id);
+      };
+
+      for (const f of state.fichas) {
+        const tags = parseEtiquetas(f.etiquetas);
+        for (const tag of tags) {
+          const normTag = normalizeToken(tag);
+          addToken(`tag:${normTag}`, f.id);
+          normTag.split(/\s+/).forEach(part => addToken(part, f.id));
+        }
+        const textTokens = normalizeToken(`${f.titulo} ${f.obra} ${f.autor} ${f.texto}`)
+          .split(/[^a-z0-9ñ]+/)
+          .filter(Boolean);
+        for (const tok of textTokens) addToken(tok, f.id);
+      }
+      state.searchIndex = index;
+    }
+
+    function getMatchingFichas() {
+      const activeTagNorm = normalizeToken(state.activeTag);
+      const qNorm = normalizeToken(state.searchQuery);
+      const queryTerms = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+
+      return state.fichas.filter(f => {
+        const tags = parseEtiquetas(f.etiquetas);
+        if (activeTagNorm) {
+          const hasTag = tags.some(t => normalizeToken(t) === activeTagNorm);
+          if (!hasTag) return false;
+        }
+        if (queryTerms.length === 0) return true;
+
+        const hayTagExact = (term) => tags.some(t => normalizeToken(t).startsWith(term));
+        const hayIndexPrefix = (term) => {
+          for (const [token, ids] of state.searchIndex.entries()) {
+            if (!token.startsWith('tag:') && token.startsWith(term) && ids.has(f.id)) {
+              return true;
+            }
+          }
+          return false;
+        };
+        const fallbackHaystack = normalizeToken(
+          `${f.titulo} ${f.obra} ${f.autor} ${f.texto} ${tags.join(' ')}`
+        );
+
+        return queryTerms.every(term =>
+          hayTagExact(term) || hayIndexPrefix(term) || fallbackHaystack.includes(term)
+        );
+      });
+    }
+
+    function renderTagFilterBar() {
+      const counts = new Map();
+      for (const f of state.fichas) {
+        for (const tag of parseEtiquetas(f.etiquetas)) {
+          const key = normalizeToken(tag);
+          const prev = counts.get(key) || { label: tag, count: 0 };
+          prev.count += 1;
+          counts.set(key, prev);
+        }
+      }
+
+      if (counts.size === 0) {
+        el.tagFilterBar.classList.add('hidden');
+        el.tagFilterBar.innerHTML = '';
+        return;
+      }
+
+      const sorted = Array.from(counts.entries()).sort((a, b) => b[1].count - a[1].count);
+      el.tagFilterBar.classList.remove('hidden');
+      const activeNorm = normalizeToken(state.activeTag);
+
+      el.tagFilterBar.innerHTML = sorted.map(([key, info]) => {
+        const isActive = key === activeNorm;
+        return `
+          <button type="button" data-tag="${escapeHTML(info.label)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+            isActive
+              ? 'bg-accent text-white border-accent shadow-sm'
+              : 'bg-white text-slatebrand border-rule hover:border-slatebrand/40'
+          }">
+            #${escapeHTML(info.label)} <span class="opacity-75">${info.count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-red-700 text-white',
+        info: 'bg-slatebrand text-white'
+      };
+      const div = document.createElement('div');
+      div.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg text-center fade-in`;
+      div.textContent = message;
+      el.toastContainer.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => div.remove(), 250);
+      }, 2800);
+    }
+
+    let pendingModalCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      el.modalTitle.textContent = title;
+      el.modalMessage.textContent = message;
+      pendingModalCallback = onConfirm;
+      el.modalOverlay.classList.remove('hidden');
+    }
+
+    el.modalCancel.addEventListener('click', () => {
+      el.modalOverlay.classList.add('hidden');
+      pendingModalCallback = null;
+    });
+
+    el.modalConfirm.addEventListener('click', () => {
+      el.modalOverlay.classList.add('hidden');
+      if (typeof pendingModalCallback === 'function') pendingModalCallback();
+      pendingModalCallback = null;
+    });
+
+    function updateAuthUI() {
+      if (currentUser) {
+        el.btnAuth.textContent = 'Salir';
+        el.syncStatusLabel.textContent = `A6 · Nube activa (${currentUser.email || 'sesión'})`;
+      } else {
+        el.btnAuth.textContent = 'Entrar';
+        el.syncStatusLabel.textContent = sb ? 'A6 · Local (sin sesión)' : 'A6 · Local';
+      }
+    }
+
+    function toRow(ficha, userId) {
+      return {
+        id: ficha.id,
+        user_id: userId,
+        titulo: ficha.titulo || 'Sin título',
+        texto: ficha.texto || '',
+        obra: ficha.obra || '',
+        autor: ficha.autor || '',
+        etiquetas: parseEtiquetas(ficha.etiquetas),
+        pagina: ficha.pagina || '',
+        fecha: ficha.fecha || getTodayISO(),
+        updated_at: ficha.updatedAt || Date.now()
+      };
+    }
+
+    function fromRow(row) {
+      return {
+        id: row.id,
+        titulo: row.titulo || 'Sin título',
+        texto: row.texto || '',
+        obra: row.obra || '',
+        autor: row.autor || '',
+        etiquetas: parseEtiquetas(row.etiquetas),
+        pagina: row.pagina || '',
+        fecha: row.fecha || getTodayISO(),
+        updatedAt: Number(row.updated_at) || Date.now()
+      };
+    }
+
+    function loadFichasLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        state.fichas = Array.isArray(parsed)
+          ? parsed.map(f => ({ ...f, etiquetas: parseEtiquetas(f.etiquetas) }))
+          : [];
+      } catch {
+        state.fichas = [];
+      }
+      rebuildSearchIndex();
+      updateBadge();
+    }
+
+    function saveFichasLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.fichas));
+        rebuildSearchIndex();
+        updateBadge();
+      } catch {
+        showToast('Error al guardar en el navegador.', 'error');
+      }
+    }
+
+    async function syncFromSupabase() {
+      if (!sb || !currentUser) return;
+      const { data, error } = await sb
+        .from(TABLE_NAME)
+        .select('*')
+        .order('updated_at', { ascending: false });
+
+      if (error) {
+        showToast('Error al sincronizar con Supabase. Revisa la tabla fichas_lectura.', 'error');
+        return;
+      }
+
+      const remote = (data || []).map(fromRow);
+      // Preserva fichas locales si la nube está vacía para evitar vaciados accidentales
+      if (remote.length === 0 && state.fichas.length > 0) {
+        showToast('La nube está vacía; se conservan tus fichas locales.', 'info');
+        return;
+      }
+
+      state.fichas = remote;
+      saveFichasLocal();
+      if (!el.viewList.classList.contains('hidden')) renderList();
+    }
+
+    async function upsertFichaCloud(ficha) {
+      saveFichasLocal();
+      if (!sb || !currentUser) return;
+      const { error } = await sb
+        .from(TABLE_NAME)
+        .upsert(toRow(ficha, currentUser.id), { onConflict: 'id' });
+      if (error) showToast('Guardado local; error al subir a Supabase.', 'error');
+    }
+
+    async function deleteFichaCloud(id) {
+      saveFichasLocal();
+      if (!sb || !currentUser) return;
+      const { error } = await sb.from(TABLE_NAME).delete().eq('id', id);
+      if (error) showToast('Borrado local; error al borrar en Supabase.', 'error');
+    }
+
+    function subscribeRealtime() {
+      if (!sb || !currentUser) return;
+      if (realtimeChannel) sb.removeChannel(realtimeChannel);
+      realtimeChannel = sb
+        .channel('fichas-lectura-sync')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: TABLE_NAME, filter: `user_id=eq.${currentUser.id}` },
+          () => syncFromSupabase()
+        )
+        .subscribe();
+    }
+
+    function updateBadge() {
+      el.badgeCount.textContent = state.fichas.length;
+      el.selectedCountBadge.textContent = `${state.selectedIds.size} marcadas`;
+    }
+
+    async function duplicateFichaData(sourceFicha) {
+      const baseTitle = (sourceFicha.titulo || 'Sin título').trim();
+      const newTitle = baseTitle.includes('(copia)') ? baseTitle : `${baseTitle} (copia)`;
+      const copy = {
+        id: `f_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        titulo: newTitle,
+        texto: sourceFicha.texto || '',
+        obra: sourceFicha.obra || '',
+        autor: sourceFicha.autor || '',
+        etiquetas: parseEtiquetas(sourceFicha.etiquetas),
+        pagina: sourceFicha.pagina || '',
+        fecha: getTodayISO(),
+        updatedAt: Date.now()
+      };
+      state.fichas.unshift(copy);
+      await upsertFichaCloud(copy);
+      return copy;
+    }
+
+    function switchTab(tabName) {
+      const isEditor = tabName === 'editor';
+      el.viewEditor.classList.toggle('hidden', !isEditor);
+      el.viewList.classList.toggle('hidden', isEditor);
+      el.tabEditor.className = isEditor
+        ? 'tab-btn py-2 text-sm font-semibold rounded-lg bg-white text-slatebrand shadow-sm transition'
+        : 'tab-btn py-2 text-sm font-medium rounded-lg text-muted hover:text-ink transition';
+      el.tabList.className = !isEditor
+        ? 'tab-btn py-2 text-sm font-semibold rounded-lg bg-white text-slatebrand shadow-sm transition flex items-center justify-center gap-1.5'
+        : 'tab-btn py-2 text-sm font-medium rounded-lg text-muted hover:text-ink transition flex items-center justify-center gap-1.5';
+      if (!isEditor) renderList();
+    }
+
+    function splitTextIntoChunks(text, maxChars = 620) {
+      const clean = String(text || '').trim();
+      if (!clean || clean.length <= maxChars) return [clean];
+
+      const chunks = [];
+      const paragraphs = clean.split(/\n+/);
+      let current = '';
+
+      for (const para of paragraphs) {
+        const words = para.split(/\s+/);
+        for (const word of words) {
+          const candidate = current ? `${current} ${word}` : word;
+          if (candidate.length > maxChars && current) {
+            chunks.push(current.trim());
+            current = word;
+          } else {
+            current = candidate;
+          }
+        }
+        if (current && current.length < maxChars - 2) {
+          current += '\n';
+        }
+      }
+      if (current.trim()) chunks.push(current.trim());
+      return chunks;
+    }
+
+    function buildPrintFichasArray(ficha, maxChars = 620) {
+      const chunks = splitTextIntoChunks(ficha.texto, maxChars);
+      const total = chunks.length;
+
+      const obraAutor = [
+        ficha.obra ? `<em>${escapeHTML(ficha.obra)}</em>` : '',
+        ficha.autor ? escapeHTML(ficha.autor) : ''
+      ].filter(Boolean).join(' · ') || 'Obra sin especificar';
+
+      const tags = parseEtiquetas(ficha.etiquetas);
+      const tagsSuffix = tags.length ? ` · [${tags.map(t => `#${escapeHTML(t)}`).join(' ')}]` : '';
+      const pag = ficha.pagina ? `pág. ${escapeHTML(ficha.pagina)}` : 'pág. —';
+      const fec = formatDateES(ficha.fecha || getTodayISO());
+
+      return chunks.map((chunk, idx) => {
+        const baseTitle = escapeHTML(ficha.titulo || 'Sin título');
+        const numberedTitle = total > 1 ? `${baseTitle} (${idx + 1}/${total})` : baseTitle;
+
+        return `
+          <article class="print-ficha">
+            <div>
+              <h2 class="print-ficha-title">${numberedTitle}</h2>
+            </div>
+            <div class="print-ficha-body">${escapeHTML(chunk)}</div>
+            <footer class="print-ficha-footer">
+              <span>${obraAutor}${tagsSuffix}</span>
+              <span>${pag}  |  ${fec}</span>
+            </footer>
+          </article>
+        `;
+      });
+    }
+
+    function updatePreview() {
+      const titulo = el.titulo.value.trim();
+      const texto = el.texto.value;
+      const obra = el.obra.value.trim();
+      const autor = el.autor.value.trim();
+      const etiquetas = parseEtiquetas(el.etiquetas.value);
+      const pagina = el.pagina.value.trim();
+      const fecha = el.fecha.value;
+
+      el.charCount.textContent = `${texto.length} caracteres`;
+      el.prevTitulo.textContent = titulo || 'Título de la ficha';
+      el.prevTexto.textContent = texto.trim()
+        ? texto
+        : 'El texto que escribas, pegues o extraigas de una foto aparecerá aquí con formato de ficha A6.';
+      el.prevObra.textContent = obra || 'Título de la obra';
+      el.prevAutor.textContent = autor || 'Autor';
+      el.prevSepAutor.style.display = (obra || autor) ? 'inline' : 'none';
+      el.prevPagina.textContent = pagina ? `pág. ${pagina}` : 'pág. —';
+      el.prevFecha.textContent = formatDateES(fecha) || formatDateES(getTodayISO());
+
+      el.prevEtiquetas.textContent = etiquetas.length
+        ? etiquetas.map(t => `#${t}`).join('  ')
+        : '';
+
+      el.editorTagsPreview.innerHTML = etiquetas.map(tag => `
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-accent/15 text-accent border border-accent/30">
+          #${escapeHTML(tag)}
+        </span>
+      `).join('');
+
+      const maxChars = state.orientation === 'portrait' ? 780 : 620;
+      const parts = splitTextIntoChunks(texto, maxChars).length;
+      if (texto.trim() && parts > 1) {
+        el.splitHint.textContent = `Se imprimirá en ${parts} fichas`;
+        el.splitHint.classList.remove('hidden');
+      } else {
+        el.splitHint.classList.add('hidden');
+      }
+    }
+
+    function setOrientation(orient) {
+      state.orientation = orient;
+      const isLand = orient === 'landscape';
+      el.btnOrientLand.className = isLand
+        ? 'px-2.5 py-1 rounded-md bg-white text-slatebrand shadow-sm transition'
+        : 'px-2.5 py-1 rounded-md text-muted hover:text-ink transition';
+      el.btnOrientPort.className = !isLand
+        ? 'px-2.5 py-1 rounded-md bg-white text-slatebrand shadow-sm transition'
+        : 'px-2.5 py-1 rounded-md text-muted hover:text-ink transition';
+      el.previewCard.classList.toggle('aspect-[148/105]', isLand);
+      el.previewCard.classList.toggle('aspect-[105/148]', !isLand);
+      el.previewCard.classList.toggle('max-w-[340px]', !isLand);
+      updatePreview();
+    }
+
+    function resetForm() {
+      state.editingId = null;
+      el.formModeLabel.textContent = 'Nueva ficha';
+      el.editingBadge.classList.add('hidden');
+      el.titulo.value = '';
+      el.texto.value = '';
+      el.obra.value = '';
+      el.autor.value = '';
+      el.etiquetas.value = '';
+      el.pagina.value = '';
+      el.fecha.value = getTodayISO();
+      updatePreview();
+    }
+
+    function loadFichaIntoEditor(ficha) {
+      state.editingId = ficha.id;
+      el.formModeLabel.textContent = 'Editando ficha';
+      el.editingBadge.classList.remove('hidden');
+      el.titulo.value = ficha.titulo || '';
+      el.texto.value = ficha.texto || '';
+      el.obra.value = ficha.obra || '';
+      el.autor.value = ficha.autor || '';
+      el.etiquetas.value = parseEtiquetas(ficha.etiquetas).join(', ');
+      el.pagina.value = ficha.pagina || '';
+      el.fecha.value = ficha.fecha || getTodayISO();
+      updatePreview();
+      switchTab('editor');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    el.form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const titulo = el.titulo.value.trim();
+      const texto = el.texto.value.trim();
+      if (!titulo && !texto) {
+        showToast('Añade al menos un título o texto para guardar la ficha.', 'error');
+        return;
+      }
+
+      const fichaData = {
+        id: state.editingId || `f_${Date.now()}`,
+        titulo: titulo || 'Sin título',
+        texto: el.texto.value,
+        obra: el.obra.value.trim(),
+        autor: el.autor.value.trim(),
+        etiquetas: parseEtiquetas(el.etiquetas.value),
+        pagina: el.pagina.value.trim(),
+        fecha: el.fecha.value || getTodayISO(),
+        updatedAt: Date.now()
+      };
+
+      if (state.editingId) {
+        const idx = state.fichas.findIndex(f => f.id === state.editingId);
+        if (idx !== -1) state.fichas[idx] = fichaData;
+        await upsertFichaCloud(fichaData);
+        showToast('Ficha actualizada.', 'success');
+      } else {
+        state.fichas.unshift(fichaData);
+        await upsertFichaCloud(fichaData);
+        showToast('Ficha guardada.', 'success');
+      }
+
+      state.editingId = fichaData.id;
+      el.formModeLabel.textContent = 'Editando ficha';
+      el.editingBadge.classList.remove('hidden');
+    });
+
+    async function runOcrOnFile(file) {
+      if (!file) return;
+      el.ocrProgressBox.classList.remove('hidden');
+      el.btnImportOcr.disabled = true;
+      el.btnScanOcr.disabled = true;
+      el.ocrStatusText.textContent = 'Cargando imagen...';
+      el.ocrPercentText.textContent = '0%';
+      el.ocrProgressBar.style.width = '0%';
+
+      try {
+        if (typeof Tesseract === 'undefined') {
+          throw new Error('No se pudo cargar Tesseract.js. Revisa tu conexión.');
+        }
+
+        const result = await Tesseract.recognize(file, 'spa', {
+          logger: (m) => {
+            const pct = Math.round((m.progress || 0) * 100);
+            el.ocrStatusText.textContent = m.status === 'recognizing text'
+              ? 'Reconociendo texto en español...'
+              : 'Preparando motor OCR...';
+            el.ocrPercentText.textContent = `${pct}%`;
+            el.ocrProgressBar.style.width = `${pct}%`;
+          }
+        });
+
+        const extracted = (result.data?.text || '').trim();
+        if (extracted) {
+          el.texto.value = el.texto.value.trim()
+            ? `${el.texto.value.trim()}\n\n${extracted}`
+            : extracted;
+          updatePreview();
+          showToast('Texto extraído correctamente.', 'success');
+        } else {
+          showToast('No se detectó texto claro en la imagen.', 'error');
+        }
+      } catch (err) {
+        showToast(err.message || 'Error durante el OCR.', 'error');
+      } finally {
+        el.btnImportOcr.disabled = false;
+        el.btnScanOcr.disabled = false;
+        setTimeout(() => el.ocrProgressBox.classList.add('hidden'), 1200);
+      }
+    }
+
+    el.btnImportOcr.addEventListener('click', () => {
+      el.galleryInput.value = '';
+      el.galleryInput.click();
+    });
+    el.galleryInput.addEventListener('change', (e) => runOcrOnFile(e.target.files?.[0]));
+
+    el.btnScanOcr.addEventListener('click', () => {
+      el.cameraInput.value = '';
+      el.cameraInput.click();
+    });
+    el.cameraInput.addEventListener('change', (e) => runOcrOnFile(e.target.files?.[0]));
+
+    el.btnPaste.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard?.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text?.trim()) {
+            el.texto.value = el.texto.value.trim()
+              ? `${el.texto.value.trim()}\n\n${text.trim()}`
+              : text.trim();
+            updatePreview();
+            showToast('Texto pegado desde el portapapeles.', 'success');
+            return;
+          }
+          showToast('El portapapeles está vacío.', 'info');
+        } else {
+          el.texto.focus();
+          showToast('Mantén pulsado en Texto y elige "Pegar".', 'info');
+        }
+      } catch {
+        el.texto.focus();
+        showToast('Permiso denegado. Usa "Pegar" desde el teclado.', 'info');
+      }
+    });
+
+    el.btnPrintA6.addEventListener('click', () => {
+      const currentFicha = {
+        titulo: el.titulo.value.trim() || 'Sin título',
+        texto: el.texto.value,
+        obra: el.obra.value.trim(),
+        autor: el.autor.value.trim(),
+        etiquetas: parseEtiquetas(el.etiquetas.value),
+        pagina: el.pagina.value.trim(),
+        fecha: el.fecha.value || getTodayISO()
+      };
+      const isPortrait = state.orientation === 'portrait';
+      const cards = buildPrintFichasArray(currentFicha, isPortrait ? 780 : 620);
+      el.dynamicPageStyle.textContent = `@page { size: ${isPortrait ? '105mm 148mm' : '148mm 105mm'}; margin: 0; }`;
+      document.body.classList.remove('print-a6-landscape', 'print-a6-portrait', 'print-a4-grid');
+      document.body.classList.add(isPortrait ? 'print-a6-portrait' : 'print-a6-landscape');
+      el.printArea.innerHTML = cards.join('');
+      setTimeout(() => window.print(), 120);
+    });
+
+    function printA4Landscape() {
+      const pool = state.selectedIds.size > 0
+        ? state.fichas.filter(f => state.selectedIds.has(f.id))
+        : state.fichas;
+
+      if (pool.length === 0) {
+        showToast('Guarda al menos una ficha para imprimir en A4.', 'info');
+        return;
+      }
+
+      const allCards = pool.flatMap(f => buildPrintFichasArray(f, 620));
+      el.dynamicPageStyle.textContent = '@page { size: A4 landscape; margin: 4mm; }';
+      document.body.classList.remove('print-a6-landscape', 'print-a6-portrait', 'print-a4-grid');
+      document.body.classList.add('print-a4-grid');
+
+      const sheets = [];
+      for (let i = 0; i < allCards.length; i += 4) {
+        const chunk = allCards.slice(i, i + 4);
+        const cells = chunk.map(html => `<div class="print-cell">${html}</div>`).join('');
+        const emptyCells = Array(Math.max(0, 4 - chunk.length))
+          .fill('<div class="print-cell" style="border-color: transparent !important;"></div>')
+          .join('');
+        sheets.push(`<section class="print-sheet">${cells}${emptyCells}</section>`);
+      }
+
+      el.printArea.innerHTML = sheets.join('');
+      setTimeout(() => window.print(), 120);
+    }
+
+    el.btnPrintA4.addEventListener('click', printA4Landscape);
+    el.btnPrintSelectedA4.addEventListener('click', printA4Landscape);
+
+    function renderActionsRow(f) {
+      return `
+        <div class="pt-2 border-t border-rule/60 flex items-center justify-between text-xs">
+          <span class="text-muted">${formatDateES(f.fecha)}</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-action="edit" data-id="${escapeHTML(f.id)}" class="px-2.5 py-1.5 rounded-lg bg-slatebrand/10 text-slatebrand font-semibold hover:bg-slatebrand/20 transition">Editar</button>
+            <button type="button" data-action="duplicate" data-id="${escapeHTML(f.id)}" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-ink font-medium hover:bg-gray-200 transition">Duplicar</button>
+            <button type="button" data-action="delete" data-id="${escapeHTML(f.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 font-medium hover:bg-red-100 transition">Eliminar</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderList() {
+      renderTagFilterBar();
+      const filtered = getMatchingFichas();
+      const isFichero = state.viewMode === 'fichero';
+
+      el.btnToggleFicheroAll.classList.toggle('hidden', !isFichero || filtered.length === 0);
+      el.btnToggleFicheroAll.textContent = state.expandAllFichero ? 'Apilar todas' : 'Desplegar todas';
+
+      if (filtered.length === 0) {
+        const hasFilter = Boolean(state.searchQuery.trim() || state.activeTag);
+        el.listContainer.className = 'space-y-3';
+        el.listContainer.innerHTML = `
+          <div class="bg-card border border-dashed border-rule rounded-2xl p-8 text-center">
+            <p class="text-sm font-semibold text-slatebrand">${state.fichas.length === 0 ? 'Aún no tienes fichas guardadas' : 'Sin resultados para tu búsqueda'}</p>
+            <p class="text-xs text-muted mt-1">${state.fichas.length === 0 ? 'Crea tu primera ficha desde la pestaña Editor.' : (hasFilter ? 'Prueba con otra etiqueta o limpia el filtro.' : 'Prueba con otro título, obra o autor.')}</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (isFichero) {
+        el.listContainer.className = 'fichero-tray';
+        el.listContainer.innerHTML = filtered.map((f, idx) => {
+          const checked = state.selectedIds.has(f.id) ? 'checked' : '';
+          const tags = parseEtiquetas(f.etiquetas);
+          const isExpanded = state.expandAllFichero || state.expandedFicheroIds.has(f.id);
+          return `
+            <article class="fichero-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}" style="z-index: ${idx + 1};">
+              <div class="fichero-tab-strip" data-action="toggle-fichero" data-id="${escapeHTML(f.id)}">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" data-action="toggle-select" data-id="${escapeHTML(f.id)}" ${checked} class="w-4 h-4 rounded border-rule text-slatebrand focus:ring-slatebrand cursor-pointer shrink-0">
+                  <span class="text-xs font-bold text-ink truncate">${escapeHTML(f.titulo || 'Sin título')}</span>
+                  ${tags[0] ? `<span class="hidden sm:inline-block text-[10px] font-semibold bg-accent/15 text-accent px-1.5 py-0.5 rounded-full shrink-0">#${escapeHTML(tags[0])}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0 text-[11px] text-muted">
+                  <span>${f.pagina ? `p. ${escapeHTML(f.pagina)}` : formatDateES(f.fecha)}</span>
+                  <span class="text-slatebrand font-semibold">${isExpanded ? '▲' : '▼'}</span>
+                </div>
+              </div>
+              <div class="${isExpanded ? 'block' : 'hidden'} px-4 pb-4 pt-1 space-y-2.5 border-t border-rule/50">
+                <p class="text-xs text-slatebrand">
+                  ${f.obra ? `<span class="italic font-medium">${escapeHTML(f.obra)}</span>` : '<span class="text-muted">Sin obra</span>'}
+                  ${f.autor ? ` · ${escapeHTML(f.autor)}` : ''}
+                </p>
+                ${tags.length ? `<div class="flex flex-wrap gap-1">${tags.map(t => `<button type="button" data-action="filter-tag" data-tag="${escapeHTML(t)}" class="text-[10px] font-semibold bg-accent/15 text-accent px-2 py-0.5 rounded-full">#${escapeHTML(t)}</button>`).join('')}</div>` : ''}
+                <p class="font-serif text-xs text-ink/90 leading-relaxed whitespace-pre-wrap">${escapeHTML(f.texto || '')}</p>
+                ${renderActionsRow(f)}
+              </div>
+            </article>
+          `;
+        }).join('');
+        return;
+      }
+
+      el.listContainer.className = 'space-y-3';
+      el.listContainer.innerHTML = filtered.map(f => {
+        const checked = state.selectedIds.has(f.id) ? 'checked' : '';
+        const tags = parseEtiquetas(f.etiquetas);
+        return `
+          <article class="bg-card border border-rule rounded-2xl p-4 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2.5">
+                <input type="checkbox" data-action="toggle-select" data-id="${escapeHTML(f.id)}" ${checked} class="mt-1 w-4 h-4 rounded border-rule text-slatebrand focus:ring-slatebrand cursor-pointer">
+                <div>
+                  <h3 class="text-sm font-bold text-ink leading-snug">${escapeHTML(f.titulo || 'Sin título')}</h3>
+                  <p class="text-xs text-slatebrand mt-0.5">
+                    ${f.obra ? `<span class="italic font-medium">${escapeHTML(f.obra)}</span>` : '<span class="text-muted">Sin obra</span>'}
+                    ${f.autor ? ` · ${escapeHTML(f.autor)}` : ''}
+                  </p>
+                </div>
+              </div>
+              <span class="shrink-0 text-[11px] text-muted bg-paper border border-rule px-2 py-0.5 rounded-md">
+                ${f.pagina ? `p. ${escapeHTML(f.pagina)}` : formatDateES(f.fecha)}
+              </span>
+            </div>
+            ${tags.length ? `<div class="flex flex-wrap gap-1">${tags.map(t => `<button type="button" data-action="filter-tag" data-tag="${escapeHTML(t)}" class="text-[10px] font-semibold bg-accent/15 text-accent px-2 py-0.5 rounded-full hover:bg-accent/25 transition">#${escapeHTML(t)}</button>`).join('')}</div>` : ''}
+            <p class="font-serif text-xs text-ink/85 leading-relaxed line-clamp-3 whitespace-pre-wrap">${escapeHTML(f.texto || '')}</p>
+            ${renderActionsRow(f)}
+          </article>
+        `;
+      }).join('');
+    }
+
+    el.tagFilterBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tag]');
+      if (!btn) return;
+      const clicked = btn.dataset.tag;
+      state.activeTag = normalizeToken(state.activeTag) === normalizeToken(clicked) ? '' : clicked;
+      renderList();
+    });
+
+    el.listContainer.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[data-action="toggle-select"]');
+      if (!cb) return;
+      if (cb.checked) state.selectedIds.add(cb.dataset.id);
+      else state.selectedIds.delete(cb.dataset.id);
+      updateBadge();
+    });
+
+    el.listContainer.addEventListener('click', (e) => {
+      if (e.target.closest('input[type="checkbox"]')) return;
+
+      const tagBtn = e.target.closest('button[data-action="filter-tag"]');
+      if (tagBtn) {
+        const clicked = tagBtn.dataset.tag;
+        state.activeTag = normalizeToken(state.activeTag) === normalizeToken(clicked) ? '' : clicked;
+        renderList();
+        return;
+      }
+
+      const tabStrip = e.target.closest('[data-action="toggle-fichero"]');
+      if (tabStrip && !e.target.closest('button')) {
+        const id = tabStrip.dataset.id;
+        state.expandAllFichero = false;
+        if (state.expandedFicheroIds.has(id)) state.expandedFicheroIds.delete(id);
+        else state.expandedFicheroIds.add(id);
+        renderList();
+        return;
+      }
+
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const ficha = state.fichas.find(f => f.id === btn.dataset.id);
+      if (!ficha) return;
+
+      if (btn.dataset.action === 'edit') {
+        loadFichaIntoEditor(ficha);
+      } else if (btn.dataset.action === 'duplicate') {
+        duplicateFichaData(ficha).then(() => {
+          renderList();
+          showToast('Ficha duplicada.', 'success');
+        });
+      } else if (btn.dataset.action === 'delete') {
+        openConfirmModal(
+          'Eliminar ficha',
+          `¿Seguro que quieres eliminar "${ficha.titulo}"? Esta acción no se puede deshacer.`,
+          async () => {
+            state.fichas = state.fichas.filter(f => f.id !== ficha.id);
+            state.selectedIds.delete(ficha.id);
+            state.expandedFicheroIds.delete(ficha.id);
+            if (state.editingId === ficha.id) resetForm();
+            await deleteFichaCloud(ficha.id);
+            renderList();
+            showToast('Ficha eliminada.', 'info');
+          }
+        );
+      }
+    });
+
+    el.btnViewCards.addEventListener('click', () => {
+      state.viewMode = 'cards';
+      el.btnViewCards.className = 'px-3 py-2 text-xs font-semibold rounded-lg bg-white text-slatebrand shadow-sm transition';
+      el.btnViewFichero.className = 'px-3 py-2 text-xs font-semibold rounded-lg text-muted hover:text-ink transition';
+      renderList();
+    });
+
+    el.btnViewFichero.addEventListener('click', () => {
+      state.viewMode = 'fichero';
+      el.btnViewFichero.className = 'px-3 py-2 text-xs font-semibold rounded-lg bg-white text-slatebrand shadow-sm transition';
+      el.btnViewCards.className = 'px-3 py-2 text-xs font-semibold rounded-lg text-muted hover:text-ink transition';
+      renderList();
+    });
+
+    el.btnToggleFicheroAll.addEventListener('click', () => {
+      state.expandAllFichero = !state.expandAllFichero;
+      if (!state.expandAllFichero) state.expandedFicheroIds.clear();
+      renderList();
+    });
+
+    el.btnExportJson.addEventListener('click', () => {
+      if (state.fichas.length === 0) {
+        showToast('No hay fichas para exportar.', 'info');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(state.fichas, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fichas-lectura-${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Copia de seguridad descargada.', 'success');
+    });
+
+    el.btnImportJson.addEventListener('click', () => {
+      el.importJsonInput.value = '';
+      el.importJsonInput.click();
+    });
+
+    el.importJsonInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const imported = JSON.parse(String(reader.result));
+          if (!Array.isArray(imported)) throw new Error('Formato no válido');
+          const existingIds = new Set(state.fichas.map(f => f.id));
+          const addedItems = [];
+          imported.forEach((item, idx) => {
+            if (item && typeof item === 'object' && !existingIds.has(item.id)) {
+              const ficha = {
+                id: item.id || `f_${Date.now()}_${idx}`,
+                titulo: item.titulo || 'Sin título',
+                texto: item.texto || '',
+                obra: item.obra || '',
+                autor: item.autor || '',
+                etiquetas: parseEtiquetas(item.etiquetas),
+                pagina: item.pagina || '',
+                fecha: item.fecha || getTodayISO(),
+                updatedAt: Number(item.updatedAt) || Date.now()
+              };
+              state.fichas.push(ficha);
+              addedItems.push(ficha);
+            }
+          });
+          saveFichasLocal();
+          if (sb && currentUser && addedItems.length > 0) {
+            await sb.from(TABLE_NAME).upsert(addedItems.map(f => toRow(f, currentUser.id)), { onConflict: 'id' });
+          }
+          renderList();
+          showToast(`Se importaron ${addedItems.length} fichas nuevas.`, 'success');
+        } catch {
+          showToast('El archivo JSON no es válido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    el.btnAuth.addEventListener('click', async () => {
+      if (!sb) {
+        showToast('Cliente Supabase no disponible.', 'error');
+        return;
+      }
+      if (currentUser) {
+        await sb.auth.signOut();
+        showToast('Sesión cerrada.', 'info');
+      } else {
+        el.authModal.classList.remove('hidden');
+      }
+    });
+
+    el.authCancel.addEventListener('click', () => el.authModal.classList.add('hidden'));
+
+    el.authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const { error } = await sb.auth.signInWithPassword({
+        email: el.authEmail.value.trim(),
+        password: el.authPassword.value
+      });
+      if (error) {
+        showToast('Error al iniciar sesión: ' + error.message, 'error');
+        return;
+      }
+      el.authModal.classList.add('hidden');
+      el.authPassword.value = '';
+      showToast('Sesión iniciada. Sincronizando...', 'success');
+    });
+
+    el.btnSyncNow.addEventListener('click', async () => {
+      if (!sb || !currentUser) {
+        showToast('Inicia sesión para sincronizar con Supabase.', 'info');
+        return;
+      }
+      await syncFromSupabase();
+      showToast('Sincronizado con Supabase.', 'success');
+    });
+
+    el.tabEditor.addEventListener('click', () => switchTab('editor'));
+    el.tabList.addEventListener('click', () => switchTab('list'));
+    el.btnNewTop.addEventListener('click', () => { resetForm(); switchTab('editor'); });
+    el.btnClear.addEventListener('click', resetForm);
+    el.btnDuplicateEditor.addEventListener('click', async () => {
+      const titulo = el.titulo.value.trim();
+      const texto = el.texto.value;
+      if (!titulo && !texto.trim()) {
+        showToast('Escribe un título o texto antes de duplicar.', 'info');
+        return;
+      }
+      const copy = await duplicateFichaData({
+        titulo: titulo || 'Sin título',
+        texto,
+        obra: el.obra.value.trim(),
+        autor: el.autor.value.trim(),
+        etiquetas: parseEtiquetas(el.etiquetas.value),
+        pagina: el.pagina.value.trim()
+      });
+      loadFichaIntoEditor(copy);
+      showToast('Ficha duplicada y abierta para editar.', 'success');
+    });
+
+    el.btnSelectAll.addEventListener('click', () => {
+      state.fichas.forEach(f => state.selectedIds.add(f.id));
+      updateBadge();
+      renderList();
+    });
+
+    el.btnSelectNone.addEventListener('click', () => {
+      state.selectedIds.clear();
+      updateBadge();
+      renderList();
+    });
+
+    el.btnOrientLand.addEventListener('click', () => setOrientation('landscape'));
+    el.btnOrientPort.addEventListener('click', () => setOrientation('portrait'));
+    el.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderList();
+    });
+
+    [el.titulo, el.texto, el.obra, el.autor, el.etiquetas, el.pagina, el.fecha].forEach(input => {
+      input.addEventListener('input', updatePreview);
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadFichasLocal();
+      el.fecha.value = getTodayISO();
+      setOrientation('landscape');
+      updatePreview();
+      updateAuthUI();
+
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        currentUser = data?.session?.user || null;
+        updateAuthUI();
+        if (currentUser) {
+          await syncFromSupabase();
+          subscribeRealtime();
+        }
+
+        sb.auth.onAuthStateChange(async (_event, session) => {
+          currentUser = session?.user || null;
+          updateAuthUI();
+          if (currentUser) {
+            await syncFromSupabase();
+            subscribeRealtime();
+          } else if (realtimeChannel) {
+            sb.removeChannel(realtimeChannel);
+            realtimeChannel = null;
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>
