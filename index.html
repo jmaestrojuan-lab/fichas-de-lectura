@@ -50,7 +50,7 @@
       border-bottom: 1.5px solid #B07D4F;
     }
 
-    /* Vista tipo fichero físico con pestañas visibles */
+    /* Vista tipo fichero físico con pestañas escalonadas */
     .fichero-tray {
       background: linear-gradient(180deg, #E8E1D5 0%, #DDD3C2 100%);
       border: 1px solid #C5B8A5;
@@ -676,12 +676,14 @@
     }
 
     function escapeHTML(str) {
-      return String(str || '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+      const map = {
+        '&': '&',
+        '<': '<',
+        '>': '>',
+        '"': '"',
+        "'": '''
+      };
+      return String(str || '').replace(/[&<>"']/g, ch => map[ch]);
     }
 
     function normalizeToken(str) {
@@ -1339,7 +1341,7 @@
           const checked = state.selectedIds.has(f.id) ? 'checked' : '';
           const tags = parseEtiquetas(f.etiquetas);
           const isExpanded = state.expandAllFichero || state.expandedFicheroIds.has(f.id);
-          const staggerPx = (idx % 3) * 14; // 0px, 14px, 28px
+          const staggerPx = (idx % 3) * 14;
           return `
             <article class="fichero-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}" style="z-index: ${idx + 1};">
               <div class="fichero-tab-strip" style="padding-left: ${14 + staggerPx}px;" data-action="toggle-fichero" data-id="${escapeHTML(f.id)}">
