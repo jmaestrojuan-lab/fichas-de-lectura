@@ -675,16 +675,20 @@
       return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
     }
 
-    function escapeHTML(str) {
-      const map = {
-        '&': '&',
-        '<': '<',
-        '>': '>',
-        '"': '"',
-        "'": '''
-      };
-      return String(str || '').replace(/[&<>"']/g, ch => map[ch]);
-    }
+  function escapeHTML(str) {
+  const s = String(str == null ? '' : str);
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charAt(i);
+    if (ch === '&') out += '&amp;';
+    else if (ch === '<') out += '&lt;';
+    else if (ch === '>') out += '&gt;';
+    else if (ch === '"') out += '&quot;';
+    else if (ch === "'") out += '&#39;';
+    else out += ch;
+  }
+  return out;
+}
 
     function normalizeToken(str) {
       return String(str || '')
