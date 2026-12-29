@@ -68,24 +68,29 @@
       border-top: 3px solid #B07D4F;
       border-radius: 0.75rem 0.75rem 0.65rem 0.65rem;
       box-shadow: 0 -2px 8px rgba(31, 41, 51, 0.09);
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, margin 0.18s ease;
+      overflow: hidden;
     }
 
     .fichero-card + .fichero-card {
-      margin-top: -2.35rem;
+      margin-top: -0.35rem;
+    }
+
+    .fichero-card.is-collapsed .fichero-tab-strip {
+      padding-bottom: 1.35rem;
     }
 
     .fichero-card.is-collapsed:hover,
     .fichero-card.is-collapsed:focus-within {
-      transform: translateY(-6px);
-      z-index: 20 !important;
+      transform: translateY(-4px);
+      z-index: 40 !important;
       box-shadow: 0 -4px 14px rgba(31, 41, 51, 0.16);
     }
 
     .fichero-card.is-expanded {
-      margin-top: 0.55rem;
+      margin-top: 0.5rem;
       margin-bottom: 0.75rem;
-      z-index: 30 !important;
+      z-index: 50 !important;
       box-shadow: 0 10px 24px rgba(31, 41, 51, 0.16);
     }
 
@@ -98,7 +103,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      padding: 0.55rem 0.85rem;
+      padding: 0.6rem 0.85rem;
       cursor: pointer;
       user-select: none;
     }
@@ -449,7 +454,7 @@
                   <div class="flex items-center gap-2 text-muted">
                     <span id="prev-pagina">pág. —</span>
                     <span>|</span>
-                    <span id="prev-fecha">28/12/2026</span>
+                    <span id="prev-fecha">29/12/2026</span>
                   </div>
                 </div>
                 <div id="prev-etiquetas" class="text-[10px] text-accent font-semibold truncate"></div>
@@ -531,7 +536,6 @@
   <div id="print-area"></div>
   <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- MODAL LOGIN SUPABASE -->
   <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
     <form id="auth-form" class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-3 fade-in">
       <h3 class="text-base font-bold text-ink">Sincronizar con Supabase</h3>
@@ -545,7 +549,6 @@
     </form>
   </div>
 
-  <!-- MODAL CONFIRMACIÓN -->
   <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 fade-in">
       <h3 id="modal-title" class="text-base font-bold text-ink">Confirmar acción</h3>
@@ -576,11 +579,11 @@
       orientation: 'landscape',
       searchQuery: '',
       activeTag: '',
-      viewMode: 'cards', // 'cards' | 'fichero'
+      viewMode: 'cards',
       expandedFicheroIds: new Set(),
       expandAllFichero: false,
       selectedIds: new Set(),
-      searchIndex: new Map() // token -> Set(ficha.id)
+      searchIndex: new Map()
     };
 
     const el = {
@@ -671,14 +674,15 @@
       const parts = isoDate.split('-');
       return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
     }
-function escapeHTML(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
+    }
 
     function normalizeToken(str) {
       return String(str || '')
@@ -782,8 +786,8 @@ function escapeHTML(str) {
       el.tagFilterBar.classList.remove('hidden');
       const activeNorm = normalizeToken(state.activeTag);
 
-      el.tagFilterBar.innerHTML = sorted.map(([key, info]) => {
-        const isActive = key === activeNorm;
+      el.tagFilterBar.innerHTML = sorted.map(([_key, info]) => {
+        const isActive = normalizeToken(info.label) === activeNorm;
         return `
           <button type="button" data-tag="${escapeHTML(info.label)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
             isActive
@@ -908,7 +912,6 @@ function escapeHTML(str) {
       }
 
       const remote = (data || []).map(fromRow);
-      // Preserva fichas locales si la nube está vacía para evitar vaciados accidentales
       if (remote.length === 0 && state.fichas.length > 0) {
         showToast('La nube está vacía; se conservan tus fichas locales.', 'info');
         return;
@@ -1332,14 +1335,14 @@ function escapeHTML(str) {
 
       if (isFichero) {
         el.listContainer.className = 'fichero-tray';
-        const staggerPx = (idx % 3) * 14; // 0px, 14px, 28px
         el.listContainer.innerHTML = filtered.map((f, idx) => {
           const checked = state.selectedIds.has(f.id) ? 'checked' : '';
           const tags = parseEtiquetas(f.etiquetas);
           const isExpanded = state.expandAllFichero || state.expandedFicheroIds.has(f.id);
+          const staggerPx = (idx % 3) * 14; // 0px, 14px, 28px
           return `
             <article class="fichero-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}" style="z-index: ${idx + 1};">
-              <div class="fichero-tab-strip"  style="padding-left: ${14 + staggerPx}px;"data-action="toggle-fichero" data-id="${escapeHTML(f.id)}">
+              <div class="fichero-tab-strip" style="padding-left: ${14 + staggerPx}px;" data-action="toggle-fichero" data-id="${escapeHTML(f.id)}">
                 <div class="flex items-center gap-2 min-w-0">
                   <input type="checkbox" data-action="toggle-select" data-id="${escapeHTML(f.id)}" ${checked} class="w-4 h-4 rounded border-rule text-slatebrand focus:ring-slatebrand cursor-pointer shrink-0">
                   <span class="text-xs font-bold text-ink truncate">${escapeHTML(f.titulo || 'Sin título')}</span>
