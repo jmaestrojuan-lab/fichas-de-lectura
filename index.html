@@ -1332,13 +1332,14 @@ function escapeHTML(str) {
 
       if (isFichero) {
         el.listContainer.className = 'fichero-tray';
+        const staggerPx = (idx % 3) * 14; // 0px, 14px, 28px
         el.listContainer.innerHTML = filtered.map((f, idx) => {
           const checked = state.selectedIds.has(f.id) ? 'checked' : '';
           const tags = parseEtiquetas(f.etiquetas);
           const isExpanded = state.expandAllFichero || state.expandedFicheroIds.has(f.id);
           return `
             <article class="fichero-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}" style="z-index: ${idx + 1};">
-              <div class="fichero-tab-strip" data-action="toggle-fichero" data-id="${escapeHTML(f.id)}">
+              <div class="fichero-tab-strip"  style="padding-left: ${14 + staggerPx}px;"data-action="toggle-fichero" data-id="${escapeHTML(f.id)}">
                 <div class="flex items-center gap-2 min-w-0">
                   <input type="checkbox" data-action="toggle-select" data-id="${escapeHTML(f.id)}" ${checked} class="w-4 h-4 rounded border-rule text-slatebrand focus:ring-slatebrand cursor-pointer shrink-0">
                   <span class="text-xs font-bold text-ink truncate">${escapeHTML(f.titulo || 'Sin título')}</span>
